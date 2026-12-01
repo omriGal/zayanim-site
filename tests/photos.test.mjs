@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readdir } from 'node:fs/promises';
 import { makePhotoHandler, PHOTOS } from '../lib/photos.mjs';
 
 const code = 'TEST-ONLY-012345678901234567890123';
@@ -12,8 +13,12 @@ test('photos need the group code', async () => {
   assert.equal((await get('grill', '')).status, 401);
 });
 
-test('every listed photo is in the repo', async () => {
-  for (const name of PHOTOS) {
+// photos/ is kept out of git, so it holds whatever this computer has; the live site
+// serves them from its own store. Every photo found locally must be listed and served.
+test('every local photo is listed and served', async () => {
+  const local = (await readdir(new URL('../photos/', import.meta.url)).catch(() => [])).filter(f => f.endsWith('.jpg')).map(f => f.slice(0, -4));
+  for (const name of local) {
+    assert.ok(PHOTOS.includes(name), name + ' is not listed');
     const r = await get(name);
     assert.equal(r.status, 200, name);
     assert.equal(r.headers.get('content-type'), 'image/jpeg');
