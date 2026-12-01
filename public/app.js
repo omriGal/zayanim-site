@@ -716,12 +716,21 @@ function openDialog(html, onSubmit) {
   $('dlgForm').innerHTML = html;
   dlgHandler = onSubmit;
   $('dlg').showModal();
+  if (!pendingBack && !history.state?.dlg) history.pushState({ ...where(), dlg: true }, '');
 }
+// Closing a dialog any other way than the back button takes its history entry with it.
+// Called right away on submit (the close event comes later, after the action ran) and on Esc.
+function dialogClosed() {
+  if (closingFromBack) { closingFromBack = false; return; }
+  if (history.state?.dlg && !pendingBack) { pendingBack = true; history.back(); }
+}
+$('dlg').addEventListener('close', dialogClosed);
 $('dlgForm').addEventListener('submit', e => {
   e.preventDefault();
   const action = e.submitter?.value || 'ok';
   const data = Object.fromEntries(new FormData(e.target));
   $('dlg').close();
+  dialogClosed();
   if (action !== 'cancel') dlgHandler?.(data, action);
 });
 const cancelBtn = '<button class="btn" value="cancel" formnovalidate>ביטול</button>';
@@ -932,6 +941,7 @@ function openEvent(id) {
   if (state) tab = 'home';
   render();
   scrollTo(0, 0);
+  remember();
 }
 
 function goTab(next) {
@@ -939,7 +949,38 @@ function goTab(next) {
   local.set(TAB_KEY, tab);
   render();
   scrollTo(0, 0);
+  remember();
 }
+
+// ---------- the phone's back button ----------
+// Every screen (an event, a tab, a shopping list) and every open dialog is a history entry,
+// so Android's back button steps back inside the site instead of leaving it.
+let pendingBack = false;     // we called history.back() ourselves and are waiting for it
+let closingFromBack = false; // the dialog is closing because the user pressed back
+const where = () => ({ event: eventId, tab, list: shopList });
+const same = (a, b) => a && b && a.event === b.event && a.tab === b.tab && a.list === b.list && !a.dlg;
+function remember() {
+  if (pendingBack || same(history.state, where())) return;
+  history.pushState(where(), '');
+}
+window.addEventListener('popstate', e => {
+  if (pendingBack) {
+    // Our own step back after a dialog closed; catch up with anything that changed meanwhile.
+    pendingBack = false;
+    remember();
+    if ($('dlg').open) history.pushState({ ...where(), dlg: true }, '');
+    return;
+  }
+  if ($('dlg').open) { closingFromBack = true; $('dlg').close(); }
+  const s = e.state;
+  if (!s || $('app').hidden) return;
+  eventId = s.event ?? null;
+  refreshView();
+  tab = eventId && s.tab ? s.tab : 'home';
+  if (s.list) shopList = s.list;
+  render();
+  scrollTo(0, 0);
+});
 
 // ---------- events ----------
 
@@ -1014,6 +1055,7 @@ $('view').addEventListener('click', e => {
       shopList = list;
       local.set(SHOP_KEY, list);
       render();
+      remember();
       return showCameo(pickCameo(list));
     case 'fb': {
       const it = state.lists[list].find(i => i.id === id);
@@ -1082,7 +1124,7 @@ $('view').addEventListener('click', e => {
 
 const fragment = new URLSearchParams(location.hash.slice(1));
 const fromLink = fragment.get('k');
-if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+history.replaceState(where(), '', location.pathname + location.search);
 if (fragment.get('grant')) try { sessionStorage.setItem(GRANT_KEY, fragment.get('grant')); } catch { /* ignore */ }
 if (fragment.get('id_token')) googleReturn(fragment.get('id_token'));
 else if (fragment.get('error')) showGate('הכניסה עם Google בוטלה');
