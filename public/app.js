@@ -94,10 +94,13 @@ const SAYS = {
   'not-needed': 'את זה לא צריך',
   cooling: 'דרוש קירור?',
   shades: 'בסדר יא אפס',
+  aperol: 'מישהו אמר אפרול?',
 };
-// Who greets you on each tab; on other tabs one of the rest.
-const BY_LIST = { meat: 'grill', alcohol: 'cooling', breakfast: 'eggs' };
-const ANYWHERE = ['not-needed', 'cooling'];
+// Who belongs to each list: they show up there more often. Everyone else takes turns.
+const BY_LIST = { meat: 'grill', alcohol: 'aperol', breakfast: 'eggs' };
+// The opening screen has its own photo; it isn't part of the turns.
+const TURNS = Object.keys(SAYS).filter(n => n !== 'morning');
+const SEEN_KEY = 'zayanim-seen';
 const photos = {};
 let lastCameo = '';
 let cameoTimer;
@@ -112,27 +115,33 @@ async function loadPhotos() {
   }));
 }
 
-const pickOne = list => {
-  const options = list.filter(n => photos[n] && n !== lastCameo);
-  return options[Math.floor(Math.random() * options.length)];
-};
-
-// Switching tabs: that tab's person, or now and then one of the others.
-function pickCameo(list) {
-  const own = BY_LIST[list];
-  if (own && own !== lastCameo && Math.random() < 0.6 && photos[own]) return own;
-  return pickOne(ANYWHERE);
+// Whoever has gone longest without showing up, remembered across visits, so all the
+// friends take turns instead of the same few. Ties are broken at random.
+function nextInLine(except = '') {
+  let seen = {};
+  try { seen = JSON.parse(localStorage.getItem(SEEN_KEY)) || {}; } catch { /* fresh start */ }
+  const options = TURNS.filter(n => photos[n] && n !== lastCameo && n !== except);
+  options.sort((a, b) => (seen[a] || 0) - (seen[b] || 0) || Math.random() - 0.5);
+  return options[0] || '';
 }
 
-// Every save gets "בסדר יא אפס", unless the item calls for someone more specific.
+// Switching tabs: now and then that list's own person, otherwise whoever is next in line.
+function pickCameo(list) {
+  const own = BY_LIST[list];
+  if (own && own !== lastCameo && photos[own] && Math.random() < 0.4) return own;
+  return nextInLine();
+}
+
+// A save: the item's own person if it is about eggs, meat or drinks, otherwise the next in line.
 function cameoFor(op, before) {
   const named = arr => arr?.find(x => x.id === op.id)?.name;
   const itemName = op.name || named(before.lists[op.list]) || named(before.gear) || '';
-  const pick = op.type === 'updateGear' && op.fields?.skipped ? 'not-needed'
+  const topic = op.type === 'updateGear' && op.fields?.skipped ? 'not-needed'
     : /ביצ|שקשוק/.test(itemName) ? 'eggs'
-    : /מנגל|בשר|פחמ/.test(itemName) ? 'grill'
-    : 'shades';
-  showCameo(photos[pick] ? pick : '', true);
+    : /מנגל|בשר|פחמ|קבב|נקניק|סטייק/.test(itemName) ? 'grill'
+    : /אפרול|יין|בירה|אלכוהול/.test(itemName) ? 'aperol'
+    : '';
+  showCameo(topic && photos[topic] && topic !== lastCameo ? topic : nextInLine(), true);
 }
 
 // A save replaces whoever is on screen, so every save gets its answer.
@@ -140,6 +149,11 @@ function showCameo(name, replace = false) {
   const el = $('cameo');
   if (!name || (el.classList.contains('on') && !replace)) return;
   lastCameo = name;
+  try {
+    const seen = JSON.parse(localStorage.getItem(SEEN_KEY) || '{}');
+    seen[name] = Date.now();
+    localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
+  } catch { /* turns just won't be remembered */ }
   $('cameoImg').src = photos[name];
   $('cameoSays').textContent = SAYS[name];
   $('cameoSays').hidden = !SAYS[name];
