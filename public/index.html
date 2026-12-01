@@ -122,6 +122,15 @@ input:focus, select:focus { outline: 3px solid var(--ember); outline-offset: 1px
 ul.rows { list-style: none; margin: 0; padding: 0; }
 .row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1.5px dashed #1b1a1730; min-height: 54px; }
 .row:last-child { border-bottom: 0; }
+.who-chip { border: 1.5px solid var(--ink); background: none; border-radius: 999px; padding: 6px 12px; font-size: 14px; max-width: 46%; text-align: center; overflow-wrap: anywhere; min-height: 40px; }
+.who-chip.unset { color: var(--fire); border-color: var(--fire); border-style: dashed; }
+.pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; max-height: 50vh; overflow-y: auto; }
+dialog label.pick { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 10px; border: 1.5px solid #1b1a1740; border-radius: 8px; font-size: 14px; font-weight: 500; }
+label.pick:has(input:checked) { border-color: var(--fire); background: #ff5f1f14; }
+label.pick input { width: 18px; height: 18px; flex: none; }
+dialog .actions { flex-wrap: wrap; }
+.rsvp.solo { margin-top: 6px; }
+.meat-key .key-rows { display: grid; gap: 4px; margin: 8px 0 12px; font-size: 16px; }
 .past-title { font-size: 18px; margin: 26px 4px 8px; color: var(--muted); }
 .past-events .event-card { opacity: .7; }
 .fb { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }

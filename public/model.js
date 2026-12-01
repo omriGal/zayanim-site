@@ -24,7 +24,8 @@ export const KINDS = { zimmer: 'סופ״ש בצימרים', camping: 'קמפינ
 export const SECTIONS = [...LISTS, 'gear'];
 // Each family can have two of each: usually one per partner.
 export const CONTACT_FIELDS = ['phone', 'phone2', 'email', 'email2'];
-const SIZE_FIELDS = ['adults', 'kids', 'veg'];
+// solo: when one parent comes, which of the two names (0 = first, 1 = second).
+const SIZE_FIELDS = ['adults', 'kids', 'veg', 'solo'];
 
 const LIMITS = { people: 40, events: 30, items: 200, gear: 100, expenses: 300 };
 const MAX_AMOUNT = 100_000_000; // agorot = ₪1,000,000
@@ -120,6 +121,7 @@ export function validState(s) {
   for (const p of s.people) {
     if (!onlyKeys(p, ['id', 'name', ...CONTACT_FIELDS, 'coming', ...SIZE_FIELDS]) || !id(p.id) || people.has(p.id) || !name(p.name, 80)) return false;
     if (!phone(p.phone) || !phone(p.phone2) || !email(p.email) || !email(p.email2)) return false;
+    if (p.solo !== undefined && p.solo !== 0 && p.solo !== 1) return false;
     if (!count(p.adults, 4) || p.adults < 1 || !count(p.kids, 10) || !count(p.veg, 14) || p.veg > p.adults + p.kids || !(p.coming === null || Object.hasOwn(COMING, p.coming))) return false;
     people.add(p.id);
   }
@@ -142,7 +144,9 @@ export function validState(s) {
 
   if (!Array.isArray(s.gear) || s.gear.length > LIMITS.gear) return false;
   for (const g of s.gear) {
-    if (!onlyKeys(g, ['id', 'name', 'who', 'done', 'skipped']) || !fresh(g.id) || !name(g.name) || !person(g.who) || typeof g.done !== 'boolean' || typeof g.skipped !== 'boolean') return false;
+    if (!onlyKeys(g, ['id', 'name', 'who', 'more', 'done', 'skipped']) || !fresh(g.id) || !name(g.name) || !person(g.who) || typeof g.done !== 'boolean' || typeof g.skipped !== 'boolean') return false;
+    // More than one family can bring the same thing: who is the first, more the rest.
+    if (g.more !== undefined && (!Array.isArray(g.more) || g.more.length > 12 || !g.more.every(x => x && people.has(x) && x !== g.who) || new Set(g.more).size !== g.more.length || (g.more.length && !g.who))) return false;
   }
 
   if (!onlyKeys(s.notes, SECTIONS) || !SECTIONS.every(k => text(s.notes[k], 3000))) return false;
@@ -169,7 +173,10 @@ export function applyOp(state, op) {
       if (s.buyers[k] === pid) s.buyers[k] = null;
       for (const it of s.lists[k]) if (it.who === pid) it.who = null;
     }
-    for (const g of s.gear) if (g.who === pid) g.who = null;
+    for (const g of s.gear) {
+      if (g.more) g.more = g.more.filter(x => x !== pid);
+      if (g.who === pid) { g.who = g.more?.[0] ?? null; if (g.more) g.more = g.more.slice(1); }
+    }
   };
 
   switch (op?.type) {
@@ -210,7 +217,7 @@ export function applyOp(state, op) {
       s.gear.push({ id: op.id, name: str(op.name), who: op.who ?? null, done: false, skipped: false });
       break;
     case 'updateGear':
-      Object.assign(find(s.gear, op.id), pick(op.fields, ['name', 'who', 'done', 'skipped']));
+      Object.assign(find(s.gear, op.id), pick(op.fields, ['name', 'who', 'more', 'done', 'skipped']));
       break;
     case 'removeGear':
       find(s.gear, op.id);
@@ -461,4 +468,47 @@ export function verdicts(root, eventId, k, today = new Date().toLocaleDateString
     .sort((a, b) => a.event.date.localeCompare(b.event.date))
     .forEach(e => e.lists[k].forEach(it => { if (it.liked) out.set(it.name.trim(), { liked: it.liked, title: e.event.title }); }));
   return out;
+}
+
+// ---------- names ----------
+
+// "יובל ברוט ועדי זרגרי" → ["יובל ברוט", "עדי זרגרי"]; "אסף ואיימי כהן" → ["אסף כהן", "איימי כהן"].
+// Null when the name isn't two people joined by ו.
+export function partners(full) {
+  const m = String(full).trim().match(/^(.+?)\s+ו(\S.*)$/);
+  if (!m) return null;
+  let [, a, b] = m;
+  const aw = a.split(/\s+/), bw = b.split(/\s+/);
+  if (aw.length === 1 && bw.length > 1) a = `${a} ${bw.slice(1).join(' ')}`;
+  return [a, b];
+}
+
+// The name to show for a family at an event: only the parent who comes, when just one does.
+export function shownName(p) {
+  const two = p.adults === 1 ? partners(p.name) : null;
+  return two ? two[p.solo === 1 ? 1 : 0] : p.name;
+}
+
+// ---------- the meat key ----------
+
+const kg = qty => { const m = String(qty).match(/\d+(?:\.\d+)?/); return m ? Number(m[0]) : 0; };
+// Adults and kids at an event: who said they're coming, or the headcount kept on a past event.
+export const heads = s => coming(s).length ? { adults: adults(s), kids: kids(s) } : { adults: s.event.adults || 0, kids: s.event.kids || 0 };
+export const ADULT_MEAT = 'בשר מבוגרים', KID_MEAT = 'בשר ילדים';
+
+// Grams per adult (steaks) and per kid (sausages, kebabs, chicken) from the last event's
+// meat list, corrected by how it went, then this event's kilos for its headcount.
+export function meatKey(root, eventId, today) {
+  const here = view(root, eventId);
+  const from = previousEvent(root, eventId, 'meat', today);
+  if (!here || !from) return null;
+  const h = heads(from), now = heads(here);
+  const rate = (prefix, n) => {
+    const it = from.lists.meat.find(x => x.name.startsWith(prefix));
+    return it && n ? Math.round(kg(it.qty) * (FEEDBACK_FACTOR[it.fb] ?? 1) / n * 1000 / 10) * 10 : 0;
+  };
+  const adult = rate(ADULT_MEAT, h.adults), kid = rate(KID_MEAT, h.kids);
+  if (!adult && !kid) return null;
+  const half = g => Math.ceil(g / 500) / 2; // up to the next half kilo
+  return { from: from.event, adult, kid, adults: now.adults, kids: now.kids, adultKg: half(adult * now.adults), kidKg: half(kid * now.kids) };
 }

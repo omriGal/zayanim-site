@@ -1,4 +1,4 @@
-import { LISTS, LIST_LABELS, CATEGORIES, CATEGORY_LABELS, COMING, KINDS, FEEDBACK, LIKED, verdicts, applyRootOp, view, nights, newId, settle, payers, coming, adults, kids, veg, total, expected, shekels, portions, suggestList, previousEvent } from './model.js';
+import { LISTS, LIST_LABELS, CATEGORIES, CATEGORY_LABELS, COMING, KINDS, FEEDBACK, LIKED, verdicts, applyRootOp, view, nights, newId, settle, payers, coming, adults, kids, veg, total, expected, shekels, portions, suggestList, previousEvent, partners, shownName, meatKey, ADULT_MEAT, KID_MEAT } from './model.js';
 
 const TEST = new URLSearchParams(location.search).get('test') === '1';
 const API = '/api/list' + (TEST ? '?test=1' : '');
@@ -339,12 +339,12 @@ $('gateForm').addEventListener('submit', e => {
 // ---------- helpers ----------
 
 const person = id => state.people.find(p => p.id === id);
-const personName = id => person(id)?.name ?? '—';
+const personName = id => { const p = person(id); return p ? shownName(p) : '—'; };
 // Families who aren't coming can't be picked for jobs (unless they already hold one).
 const options = (selected, empty) =>
   `<option value="">${esc(empty)}</option>` +
   state.people.filter(p => p.coming !== 'no' || p.id === selected)
-    .map(p => `<option value="${p.id}" ${p.id === selected ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+    .map(p => `<option value="${p.id}" ${p.id === selected ? 'selected' : ''}>${esc(shownName(p))}</option>`).join('');
 const dayDate = (base, offset) => { const d = new Date(base + 'T12:00'); d.setDate(d.getDate() + offset); return d; };
 const short = d => d.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' });
 const fmtDate = d => d ? new Date(d + 'T12:00').toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
@@ -539,6 +539,17 @@ function shopView() {
   const pastTag = it => { const v = past.get(it.name.trim()); return v ? `<em class="fbtag like-${v.liked}">${v.liked === 'yes' ? '👍' : '👎'} ${LIKED[v.liked]} ב${esc(v.title)}</em>` : ''; };
   const hint = suggestList(root, eventId, k);
   const prev = previousEvent(root, eventId, k);
+  const key = k === 'meat' ? meatKey(root, eventId) : null;
+  const fmtKg = n => n.toLocaleString('he-IL');
+  const keyBox = key ? `<section class="card meat-key">
+    <h2>מפתח בשר <small>לפי ${esc(key.from.title)}</small></h2>
+    <p class="small muted">${key.adult} גר׳ למבוגר · ${key.kid} גר׳ לילד (כולל תיקון למה שנגמר)</p>
+    <div class="key-rows">
+      <div><b>${fmtKg(key.adultKg)} ק״ג</b> בשר מבוגרים <span class="muted">· ${key.adults} מבוגרים</span></div>
+      <div><b>${fmtKg(key.kidKg)} ק״ג</b> בשר ילדים <span class="muted">· ${key.kids} ילדים</span></div>
+    </div>
+    ${key.adults || key.kids ? `<button class="btn sm fire" data-act="applyMeat">עדכון הכמויות ברשימה</button>` : '<p class="small muted">עוד אף אחד לא אישר הגעה.</p>'}
+  </section>` : '';
   return `
   ${noPeopleHint()}
   <nav class="cats">${LISTS.map(l => {
@@ -546,6 +557,7 @@ function shopView() {
     return `<button data-act="shopList" data-list="${l}" class="${l === k ? 'on' : ''}">${esc(LIST_LABELS[l])}<i>${left}</i></button>`;
   }).join('')}</nav>
   ${state.people.length ? `<p class="key">מפתח כמויות: <b>${a}</b> מבוגרים${c ? ` · <b>${c}</b> ילדים` : ''}${v ? ` · <b>${v}</b> צמחונים` : ''}</p>` : ''}
+  ${keyBox}
   <section class="nametag">
     <div class="nametag-top"><span>מי קונה</span><b>${esc(BUY_LABELS[k])}</b></div>
     <div class="nametag-body">
@@ -605,7 +617,7 @@ function gearView() {
       <li class="row gear-row ${g.done ? 'done' : ''}">
         <input type="checkbox" class="check" data-act="toggleGear" data-id="${g.id}" ${g.done ? 'checked' : ''} aria-label="ארוז">
         <div class="grow"><button class="title" data-act="editGear" data-id="${g.id}">${esc(g.name)}</button></div>
-        <select data-act="gearWho" data-id="${g.id}" class="who ${g.who ? '' : 'unset'}" aria-label="מי מביא">${options(g.who, 'מי מביא?')}</select>
+        <button class="who-chip ${g.who ? '' : 'unset'}" data-act="pickGear" data-id="${g.id}" aria-label="מי מביא">${g.who ? esc([g.who, ...(g.more || [])].map(personName).join(' + ')) : 'מי מביא?'}</button>
         <button class="nope" data-act="skipGear" data-id="${g.id}" aria-label="הפעם לא צריך"><span class="nope-says">הפעם<br>לא צריך</span><span class="nope-face">${face}</span></button>
       </li>`).join('')}</ul>` : '<div class="empty">הפעם לא צריך כלום</div>'}
     ${skipped.length ? `<div class="skipped">
@@ -696,7 +708,7 @@ function peopleView() {
     ${state.people.length ? state.people.map(p => `
       <div class="person ${p.coming === 'no' ? 'not-coming' : ''}">
         <div class="person-head">
-          <button class="title" data-act="editPerson" data-id="${p.id}">${esc(p.name)}</button>
+          <button class="title" data-act="editPerson" data-id="${p.id}">${esc(shownName(p))}</button>
           ${[p.phone, p.phone2, p.email, p.email2].some(Boolean) ? '' : `<button class="pill" data-act="editPerson" data-id="${p.id}">+ פרטי קשר</button>`}
           <button class="x" data-act="removePerson" data-id="${p.id}" aria-label="מחיקה">×</button>
         </div>
@@ -705,6 +717,8 @@ function peopleView() {
           `<button class="pill ${p.coming === v ? (v === 'yes' ? 'on' : 'off') : ''}" data-act="coming" data-id="${p.id}" data-v="${v}">${label}</button>`).join('')}
           ${p.coming === null ? '<span class="small" style="color:var(--fire)">עוד לא ענו</span>' : ''}</div>
         ${p.coming === 'no' ? '' : `<div class="steps">${stepper(p, 'adults', 'מבוגרים', 1, 4)}${stepper(p, 'kids', 'ילדים', 0, 10)}${stepper(p, 'veg', 'צמחונים', 0, p.adults + p.kids)}</div>`}
+        ${p.coming !== 'no' && p.adults === 1 && partners(p.name) ? `<div class="rsvp solo"><span class="small muted">מגיע/ה:</span>${partners(p.name).map((n, i) =>
+          `<button class="pill ${(p.solo === 1 ? 1 : 0) === i ? 'on' : ''}" data-act="solo" data-id="${p.id}" data-v="${i}">${esc(n)}</button>`).join('')}</div>` : ''}
       </div>`).join('') : '<div class="empty">עוד אין אף אחד ברשימה.</div>'}
   </section>`;
 }
@@ -775,6 +789,21 @@ function suggestDialog(k) {
       else if (send({ type: 'addItem', list: k, id: newId(), name: it.name, qty: it.qty })) n++;
     });
     toast(n ? `עודכנו ${n} פריטים ✓` : 'לא השתנה כלום');
+  });
+}
+
+// Who brings a piece of gear: any number of families, or "not needed this time".
+function gearPicker(g) {
+  const chosen = new Set([g.who, ...(g.more || [])].filter(Boolean));
+  const fams = state.people.filter(p => p.coming !== 'no' || chosen.has(p.id));
+  openDialog(`<h3>${esc(g.name)}</h3>
+    <p class="small muted">מי מביא? אפשר לסמן כמה משפחות.</p>
+    <div class="pick-grid">${fams.map(p => `<label class="pick"><input type="checkbox" name="p_${p.id}" ${chosen.has(p.id) ? 'checked' : ''}><span>${esc(shownName(p))}</span></label>`).join('')}</div>
+    <div class="actions"><button class="btn primary">שמירה</button><button class="btn" value="skip" formnovalidate>הפעם לא צריך</button>${cancelBtn}</div>`,
+  (d, action) => {
+    if (action === 'skip') return send({ type: 'updateGear', id: g.id, fields: { skipped: true } });
+    const ids = fams.filter(p => d['p_' + p.id]).map(p => p.id);
+    send({ type: 'updateGear', id: g.id, fields: { who: ids[0] ?? null, more: ids.slice(1) } });
   });
 }
 
@@ -1047,6 +1076,7 @@ $('view').addEventListener('click', e => {
         <div class="actions"><button class="btn primary">שמירה</button>${cancelBtn}</div>`,
       d => send({ type: 'setNotes', section, text: d.text }));
     }
+    case 'solo': return send({ type: 'updatePerson', id, fields: { solo: Number(el.dataset.v) } });
     case 'coming': {
       const v = el.dataset.v || null;
       return send({ type: 'updatePerson', id, fields: { coming: p.coming === v ? null : v } });
@@ -1066,6 +1096,19 @@ $('view').addEventListener('click', e => {
       return send({ type: 'updateItem', list, id, fields: { liked: it.liked === el.dataset.v ? '' : el.dataset.v } });
     }
     case 'suggest': return suggestDialog(list);
+    case 'applyMeat': {
+      const key = meatKey(root, eventId);
+      if (!key) return;
+      let n = 0;
+      for (const [prefix, name, qty] of [[ADULT_MEAT, 'בשר מבוגרים (סטייקים)', key.adultKg], [KID_MEAT, 'בשר ילדים (נקניקיות, קבבים, פרגיות)', key.kidKg]]) {
+        if (!qty) continue;
+        const it = state.lists.meat.find(x => x.name.startsWith(prefix));
+        const q = qty.toLocaleString('he-IL') + ' ק״ג';
+        if (it) { if (it.qty !== q && send({ type: 'updateItem', list: 'meat', id: it.id, fields: { qty: q } })) n++; }
+        else if (send({ type: 'addItem', list: 'meat', id: newId(), name, qty: q })) n++;
+      }
+      return toast(n ? 'הכמויות עודכנו לפי המפתח ✓' : 'הכמויות כבר לפי המפתח');
+    }
     case 'lastTime': return lastTimeDialog(list);
     case 'editItem': return itemDialog(list, state.lists[list].find(i => i.id === id));
     case 'removeItem': return send({ type: 'removeItem', list, id });
@@ -1081,6 +1124,7 @@ $('view').addEventListener('click', e => {
       (f, action) => action === 'delete' ? send({ type: 'removeGear', id }) : send({ type: 'updateGear', id, fields: { name: f.name.trim() } }));
     }
     case 'removeGear': return send({ type: 'removeGear', id });
+    case 'pickGear': return gearPicker(state.gear.find(x => x.id === id));
     case 'skipGear': return send({ type: 'updateGear', id, fields: { skipped: true } });
     case 'unskipGear': return send({ type: 'updateGear', id, fields: { skipped: false } });
     case 'addExpense':
