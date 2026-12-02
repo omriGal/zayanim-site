@@ -276,13 +276,22 @@ function grantDialog(email) {
   openDialog(`<h3>מתן גישה</h3>
     <p class="small"><span dir="ltr">${esc(email)}</span> יוכל להיכנס עם Google ולראות ולערוך הכל.</p>
     <label>לאיזו משפחה לצרף</label>
-    <select name="who" required><option value="">בחרו משפחה</option>${root.people.map(p => `<option value="${p.id}">${esc(p.name)}${p.email && p.email2 ? ' (יחליף את המייל הנוסף)' : ''}</option>`).join('')}</select>
-    <div class="actions"><button class="btn primary">לתת גישה</button>${cancelBtn}</div>`,
+    <select name="who" required><option value="">בחרו משפחה</option>${root.people.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
+    <div class="actions"><button class="btn primary">המשך</button>${cancelBtn}</div>`,
   d => {
     const p = root.people.find(x => x.id === d.who);
     if (!p) return;
-    const field = !p.email ? 'email' : 'email2';
-    if (send({ type: 'updatePerson', event: eventId || root.events[0].event.id, id: p.id, fields: { [field]: email } })) toast(`${email} צורף ל${p.name} ✓`);
+    const save = field => {
+      if (send({ type: 'updatePerson', event: eventId || root.events[0].event.id, id: p.id, fields: { [field]: email } })) toast(`${email} צורף ל${p.name} ✓`);
+    };
+    if (!p.email) return save('email');
+    if (!p.email2) return save('email2');
+    // A family holds two addresses. Both taken: show them and let Mickey pick which one goes.
+    openDialog(`<h3>במקום איזה מייל?</h3>
+      <p class="small">ל${esc(p.name)} כבר יש שתי כתובות. <span dir="ltr">${esc(email)}</span> ייכנס במקום אחת מהן, ומי שנכנס עם הכתובת הזאת כבר לא יוכל להיכנס איתה.</p>
+      <div class="pick-grid" style="grid-template-columns:1fr">${['email', 'email2'].map((f, i) => `<label class="pick"><input type="radio" name="field" value="${f}" ${i ? 'checked' : ''}><span dir="ltr">${esc(p[f])}</span></label>`).join('')}</div>
+      <div class="actions"><button class="btn primary">להחליף</button>${cancelBtn}</div>`,
+    d2 => save(d2.field === 'email' ? 'email' : 'email2'));
   });
 }
 function pendingGrant() {
