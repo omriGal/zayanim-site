@@ -1,4 +1,4 @@
-import { LISTS, LIST_LABELS, CATEGORIES, CATEGORY_LABELS, COMING, KINDS, FEEDBACK, LIKED, verdicts, applyRootOp, view, nights, newId, settle, payers, coming, adults, kids, veg, total, expected, shekels, portions, suggestList, previousEvent, partners, shownName, meatKey, ADULT_MEAT, KID_MEAT, EMAIL_FIELDS, emailsOfPerson } from './model.js';
+import { LISTS, LIST_LABELS, CATEGORIES, CATEGORY_LABELS, COMING, KINDS, FEEDBACK, LIKED, verdicts, applyRootOp, view, nights, newId, settle, payers, coming, adults, kids, veg, total, expected, shekels, portions, suggestList, previousEvent, partners, shownName, meatKey, ADULT_MEAT, KID_MEAT, EMAIL_FIELDS, emailsOfPerson, NOT_NEEDED } from './model.js';
 
 const TEST = new URLSearchParams(location.search).get('test') === '1';
 const API = '/api/list' + (TEST ? '?test=1' : '');
@@ -186,6 +186,9 @@ function morning(then = () => {}) {
 // After an update, someone coming back sees once what changed. Newest first; add an entry
 // with today's date at the top whenever something visible goes live.
 const WHATS_NEW = [
+  { id: '2026-12-16b', items: [
+    'חלוקת תפקידים: לוחצים ובוחרים משפחה, ואפשר לסמן "הפעם לא צריך" (למשל כשאין ארוחת ערב ראשונה)',
+  ] },
   { id: '2026-12-16', items: [
     'בציוד: לוחצים "מי מביא?" ובוחרים משפחה אחת או כמה, או "אף אחד לא מביא" / "הפעם לא צריך"',
     'מפתח בשר במנגל: כמה קילו בשר למבוגרים ולילדים לפי מי שאישר הגעה, על סמך מה שהיה בכלנית',
@@ -552,7 +555,7 @@ function homeView() {
   ${step(3, !rolesOpen, 'מחלקים תפקידים',
     `<div class="roles">${LISTS.map((k, i) => `
       <label class="role"><span><i>${i + 1}</i>${esc(LIST_LABELS[k])}</span>
-        <select data-act="buyer" data-list="${k}" class="${state.buyers[k] ? '' : 'unset'}">${options(state.buyers[k], 'מי לוקח?')}</select></label>`).join('')}</div>`)}
+        ${buyerButton(k, 'role-pick')}</label>`).join('')}</div>`)}
   ${step(4, !gearOpen, 'ציוד שחוזר כל פעם',
     `<p>${gearOpen ? `ל-<b>${gearOpen}</b> פריטים מתוך ${state.gear.length} אין עדיין מי שמביא` : 'לכל פריט יש מי שמביא'}</p>`,
     `<button class="btn sm" data-act="goTab" data-tab="gear">חלוקת ציוד</button>`)}
@@ -606,7 +609,7 @@ function shopView() {
   <section class="nametag">
     <div class="nametag-top"><span>מי קונה</span><b>${esc(BUY_LABELS[k])}</b></div>
     <div class="nametag-body">
-      <select id="buyer-${k}" data-act="buyer" data-list="${k}" class="${buyer ? '' : 'unset'}" aria-label="מי קונה ${esc(LIST_LABELS[k])}">${options(buyer, 'מי? בחרו משפחה')}</select>
+      ${buyerButton(k, 'nametag-name')}
       <div class="spent">
         <span>שולם עד עכשיו <strong class="num">${shekels(spent)}</strong></span>
         <button class="btn fire sm" data-act="addExpense" data-cat="${k}">+ קבלה</button>
@@ -837,6 +840,26 @@ function suggestDialog(k) {
   });
 }
 
+// Who takes a job (buys a list): one family, nobody yet, or not needed this time.
+function buyerButton(k, cls) {
+  const b = state.buyers[k];
+  const label = b === NOT_NEEDED ? 'הפעם לא צריך' : b ? personName(b) : (cls === 'nametag-name' ? 'מי? בחרו משפחה' : '+ מי לוקח?');
+  return `<button type="button" class="${cls} ${b ? (b === NOT_NEEDED ? 'skip' : '') : 'unset'}" data-act="pickBuyer" data-list="${k}" aria-label="מי לוקח את ${esc(LIST_LABELS[k])}">${esc(label)}</button>`;
+}
+function buyerPicker(k) {
+  const b = state.buyers[k];
+  const fams = state.people.filter(p => p.coming !== 'no' || p.id === b);
+  const initial = n => esc([...n.trim()][0] || '?');
+  openDialog(`<h3>${esc(LIST_LABELS[k])}</h3>
+    <p class="small muted">מי לוקח את זה הפעם?</p>
+    <div class="tiles">${fams.map(p => `<label class="tile"><input type="radio" name="who" value="${p.id}" ${p.id === b ? 'checked' : ''}>
+      <span class="ava">${initial(shownName(p))}</span><span class="tname">${esc(shownName(p))}</span><span class="tick">✓</span></label>`).join('')}</div>
+    <div class="actions"><button class="btn primary">שמירה</button>
+      <button class="btn" value="nobody" formnovalidate>אף אחד עוד</button>
+      <button class="btn" value="skip" formnovalidate>הפעם לא צריך</button></div>`,
+  (d, action) => send({ type: 'setBuyer', list: k, person: action === 'skip' ? NOT_NEEDED : action === 'nobody' ? null : d.who || null }));
+}
+
 // Who brings a piece of gear: tap families on or off (any number), or say nobody brings it,
 // or that it isn't needed this time.
 function gearPicker(g) {
@@ -875,7 +898,8 @@ function lastTimeDialog(k) {
 function expenseDialog(x, cat) {
   const editing = Boolean(x);
   const n = nights(state.event) || 1;
-  x ||= { what: cat ? LIST_LABELS[cat] : '', amount: 0, calc: '', payer: (cat && state.buyers[cat]) || null, cat: cat || 'other', for: null };
+  const catBuyer = cat && state.buyers[cat] !== NOT_NEEDED ? state.buyers[cat] : null;
+  x ||= { what: cat ? LIST_LABELS[cat] : '', amount: 0, calc: '', payer: catBuyer, cat: cat || 'other', for: null };
   openDialog(`<h3>${editing ? 'עריכת הוצאה' : 'הוספת הוצאה או עלות צפויה'}</h3>
     <label>על מה</label><input type="text" name="what" value="${esc(x.what)}" maxlength="120" required placeholder="למשל: הצימר, קצביה, סופר">
     <label>מחיר (₪)</label><input type="number" name="price" value="${x.amount ? x.amount / 100 : ''}" min="0.01" step="0.01" inputmode="decimal" required>
@@ -1174,6 +1198,7 @@ $('view').addEventListener('click', e => {
       (f, action) => action === 'delete' ? send({ type: 'removeGear', id }) : send({ type: 'updateGear', id, fields: { name: f.name.trim() } }));
     }
     case 'removeGear': return send({ type: 'removeGear', id });
+    case 'pickBuyer': return buyerPicker(list);
     case 'pickGear': return gearPicker(state.gear.find(x => x.id === id));
     case 'skipGear': return send({ type: 'updateGear', id, fields: { skipped: true } });
     case 'unskipGear': return send({ type: 'updateGear', id, fields: { skipped: false } });

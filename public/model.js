@@ -13,6 +13,8 @@ export const LISTS = ['meat', 'alcohol', 'general', 'breakfast', 'dinner'];
 export const LIST_LABELS = { meat: 'מנגל', alcohol: 'אלכוהול', general: 'קניות כלליות', breakfast: 'ארוחת בוקר', dinner: 'ארוחת ערב ראשונה' };
 export const CATEGORIES = [...LISTS, 'lodging', 'other'];
 export const CATEGORY_LABELS = { ...LIST_LABELS, lodging: 'לינה', other: 'אחר' };
+// A job nobody takes because it isn't needed this time (say, no first dinner).
+export const NOT_NEEDED = 'none';
 export const COMING = { yes: 'מגיעים', no: 'לא מגיעים' };
 // After an event: was there enough of each item? Feeds the next event's suggested amounts.
 export const FEEDBACK = { '': '', short: 'נגמר', ok: 'בדיוק', over: 'נשאר הרבה' };
@@ -130,7 +132,7 @@ export function validState(s) {
   }
   const person = x => x === null || people.has(x);
 
-  if (!onlyKeys(s.buyers, LISTS) || !LISTS.every(k => person(s.buyers[k]))) return false;
+  if (!onlyKeys(s.buyers, LISTS) || !LISTS.every(k => person(s.buyers[k]) || s.buyers[k] === NOT_NEEDED)) return false;
 
   const ids = new Set();
   const fresh = x => id(x) && !ids.has(x) && ids.add(x);

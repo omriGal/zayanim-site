@@ -46,3 +46,14 @@ test('the meat key turns the last event into grams per adult and per kid', () =>
   assert.equal(k.kidKg, 1);
   assert.equal(view(r, next).people[0].adults, 1);
 });
+
+test('a job can be marked not needed this time, and cleared again', async () => {
+  const { NOT_NEEDED } = await import('../public/model.js');
+  let r = defaultRoot();
+  const e = r.events[0].event.id;
+  r = applyRootOp(r, { type: 'setBuyer', event: e, list: 'dinner', person: NOT_NEEDED });
+  assert.equal(r.events[0].buyers.dinner, NOT_NEEDED);
+  r = applyRootOp(r, { type: 'setBuyer', event: e, list: 'dinner', person: null });
+  assert.equal(r.events[0].buyers.dinner, null);
+  assert.throws(() => applyRootOp(r, { type: 'setBuyer', event: e, list: 'dinner', person: 'nobody-like-this' }));
+});
