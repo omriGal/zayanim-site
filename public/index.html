@@ -124,6 +124,8 @@ ul.rows { list-style: none; margin: 0; padding: 0; }
 .row:last-child { border-bottom: 0; }
 .who-chip { flex: none; border: 1.5px solid var(--ink); background: none; border-radius: 999px; padding: 6px 12px; font-size: 14px; max-width: 46%; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 40px; }
 .who-chip.unset { color: var(--fire); border-color: var(--fire); border-style: dashed; }
+ul.whats-new { margin: 6px 0 0; padding: 0 18px 0 0; display: grid; gap: 8px; font-size: 15px; line-height: 1.35; max-height: 55vh; overflow-y: auto; }
+ul.whats-new li::marker { color: var(--fire); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin: 12px 0 4px; max-height: 52vh; overflow-y: auto; padding: 2px; }
 dialog label.tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; padding: 12px 6px 10px; border: 2px solid #1b1a1726; border-radius: 14px; background: #fff; cursor: pointer; text-align: center; font-weight: 500; font-size: 14px; line-height: 1.2; transition: border-color .15s, background .15s, transform .1s; }
 label.tile:active { transform: scale(.97); }

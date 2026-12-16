@@ -164,16 +164,51 @@ function showCameo(name, replace = false) {
 $('cameo').addEventListener('click', () => { clearTimeout(cameoTimer); $('cameo').classList.remove('on'); });
 
 // Every time the site opens.
-function morning() {
-  if (!photos.morning) return;
+function morning(then = () => {}) {
+  if (!photos.morning) return then();
   const el = $('splash');
   $('splashImg').src = photos.morning;
   $('splashSays').textContent = SAYS.morning;
   el.hidden = false;
   requestAnimationFrame(() => el.classList.add('on'));
-  const close = () => { el.classList.remove('on'); setTimeout(() => { el.hidden = true; }, 300); };
+  let done = false;
+  const close = () => {
+    if (done) return;
+    done = true;
+    el.classList.remove('on');
+    setTimeout(() => { el.hidden = true; then(); }, 300);
+  };
   el.onclick = close;
   setTimeout(close, 3200);
+}
+
+// ---------- what's new ----------
+// After an update, someone coming back sees once what changed. Newest first; add an entry
+// with today's date at the top whenever something visible goes live.
+const WHATS_NEW = [
+  { id: '2026-12-16', items: [
+    'בציוד: לוחצים "מי מביא?" ובוחרים משפחה אחת או כמה, או "אף אחד לא מביא" / "הפעם לא צריך"',
+    'מפתח בשר במנגל: כמה קילו בשר למבוגרים ולילדים לפי מי שאישר הגעה, על סמך מה שהיה בכלנית',
+    'ברשימות הקניות: "🧾 מה קנינו בפעם הקודמת" ו-"💡 כמויות" לפי מספר האנשים',
+    'אחרי אירוע מסמנים ליד כל פריט: נגמר / בדיוק / נשאר הרבה, ולשתייה גם אהבנו / לא אהבנו',
+    'כשמגיע רק הורה אחד מהמשפחה מופיע רק השם שלו (אפשר להחליף במסך המשפחות)',
+    'כפתור "אחורה" בטלפון חוזר מסך אחד אחורה במקום לצאת מהאתר',
+  ] },
+];
+const NEW_KEY = 'zayanim-new-seen';
+// Someone who already had the site open on this device (not a first sign-in).
+const returning = Boolean(local.get(CODE_KEY) || local.get(SESSION_KEY));
+function whatsNew() {
+  const latest = WHATS_NEW[0]?.id;
+  if (!latest) return;
+  const seen = local.get(NEW_KEY);
+  local.set(NEW_KEY, latest);
+  if (!returning && !seen) return; // first time here: everything is new anyway
+  const fresh = WHATS_NEW.filter(n => n.id > (seen || '')).slice(0, 2);
+  if (!fresh.length || $('dlg').open) return;
+  openDialog(`<h3>✨ מה חדש באתר</h3>
+    <ul class="whats-new">${fresh.flatMap(n => n.items).map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+    <div class="actions"><button class="btn primary" value="cancel" formnovalidate>יאללה</button></div>`, () => {});
 }
 
 async function flush() {
@@ -236,7 +271,7 @@ async function login(c, s = '') {
     $('gate').hidden = true;
     $('app').hidden = false;
     accept(data);
-    loadPhotos().then(() => { render(); morning(); });
+    loadPhotos().then(() => { render(); morning(whatsNew); });
     pendingGrant();
   } catch (e) {
     if (e.status === 401) { local.del(CODE_KEY); local.del(SESSION_KEY); code = session = ''; }
