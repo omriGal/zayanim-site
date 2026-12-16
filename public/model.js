@@ -23,7 +23,10 @@ export const KINDS = { zimmer: 'סופ״ש בצימרים', camping: 'קמפינ
 // Each section keeps free-text notes from earlier events.
 export const SECTIONS = [...LISTS, 'gear'];
 // Each family can have two of each: usually one per partner.
-export const CONTACT_FIELDS = ['phone', 'phone2', 'email', 'email2'];
+export const CONTACT_FIELDS = ['phone', 'phone2', 'email', 'email2', 'email3', 'email4'];
+// Up to four addresses a family can sign in with (both partners, and a spare each).
+export const EMAIL_FIELDS = ['email', 'email2', 'email3', 'email4'];
+export const emailsOfPerson = p => EMAIL_FIELDS.map(f => p[f]).filter(Boolean);
 // solo: when one parent comes, which of the two names (0 = first, 1 = second).
 const SIZE_FIELDS = ['adults', 'kids', 'veg', 'solo'];
 
@@ -120,7 +123,7 @@ export function validState(s) {
   const people = new Set();
   for (const p of s.people) {
     if (!onlyKeys(p, ['id', 'name', ...CONTACT_FIELDS, 'coming', ...SIZE_FIELDS]) || !id(p.id) || people.has(p.id) || !name(p.name, 80)) return false;
-    if (!phone(p.phone) || !phone(p.phone2) || !email(p.email) || !email(p.email2)) return false;
+    if (!phone(p.phone) || !phone(p.phone2) || !email(p.email) || !email(p.email2) || (p.email3 !== undefined && !email(p.email3)) || (p.email4 !== undefined && !email(p.email4))) return false;
     if (p.solo !== undefined && p.solo !== 0 && p.solo !== 1) return false;
     if (!count(p.adults, 4) || p.adults < 1 || !count(p.kids, 10) || !count(p.veg, 14) || p.veg > p.adults + p.kids || !(p.coming === null || Object.hasOwn(COMING, p.coming))) return false;
     people.add(p.id);

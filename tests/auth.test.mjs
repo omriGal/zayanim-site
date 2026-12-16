@@ -90,3 +90,12 @@ test('photos accept a session too', async () => {
   assert.equal((await get({ 'X-Session': makeSession('dani@example.com', env) })).status, 200);
   assert.equal((await get({ 'X-Session': 'nope.nope' })).status, 401);
 });
+
+test('a family can have more than two sign-in addresses', async () => {
+  const h = harness();
+  await withDani(h);
+  const { state } = await (await h.withCode('GET')).json();
+  await h.withCode('POST', { ops: [{ type: 'updatePerson', event: state.events[0].event.id, id: 'p1', fields: { email2: 'b@example.com', email3: 'third@example.com' } }] });
+  assert.equal((await h.signIn(token({ email: 'Third@Example.com' }))).status, 200);
+  assert.equal((await h.signIn(token({ email: 'dani@example.com' }))).status, 200);
+});

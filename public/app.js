@@ -1,4 +1,4 @@
-import { LISTS, LIST_LABELS, CATEGORIES, CATEGORY_LABELS, COMING, KINDS, FEEDBACK, LIKED, verdicts, applyRootOp, view, nights, newId, settle, payers, coming, adults, kids, veg, total, expected, shekels, portions, suggestList, previousEvent, partners, shownName, meatKey, ADULT_MEAT, KID_MEAT } from './model.js';
+import { LISTS, LIST_LABELS, CATEGORIES, CATEGORY_LABELS, COMING, KINDS, FEEDBACK, LIKED, verdicts, applyRootOp, view, nights, newId, settle, payers, coming, adults, kids, veg, total, expected, shekels, portions, suggestList, previousEvent, partners, shownName, meatKey, ADULT_MEAT, KID_MEAT, EMAIL_FIELDS, emailsOfPerson } from './model.js';
 
 const TEST = new URLSearchParams(location.search).get('test') === '1';
 const API = '/api/list' + (TEST ? '?test=1' : '');
@@ -271,7 +271,7 @@ function grantDialog(email) {
   try { sessionStorage.removeItem(GRANT_KEY); } catch { /* ignore */ }
   email = email.trim().toLowerCase();
   if (!validEmail(email)) return toast('כתובת המייל בקישור לא תקינה');
-  const has = root.people.find(p => [p.email, p.email2].some(m => m?.trim().toLowerCase() === email));
+  const has = root.people.find(p => emailsOfPerson(p).some(m => m.trim().toLowerCase() === email));
   if (has) return toast(`${email} כבר רשום על ${has.name}`);
   openDialog(`<h3>מתן גישה</h3>
     <p class="small"><span dir="ltr">${esc(email)}</span> יוכל להיכנס עם Google ולראות ולערוך הכל.</p>
@@ -284,14 +284,15 @@ function grantDialog(email) {
     const save = field => {
       if (send({ type: 'updatePerson', event: eventId || root.events[0].event.id, id: p.id, fields: { [field]: email } })) toast(`${email} צורף ל${p.name} ✓`);
     };
-    if (!p.email) return save('email');
-    if (!p.email2) return save('email2');
-    // A family holds two addresses. Both taken: show them and let Mickey pick which one goes.
+    // A new address goes into the first free slot: nobody is replaced.
+    const free = EMAIL_FIELDS.find(f => !p[f]);
+    if (free) return save(free);
+    // All four taken: show them and let Mickey pick which one goes.
     openDialog(`<h3>במקום איזה מייל?</h3>
-      <p class="small">ל${esc(p.name)} כבר יש שתי כתובות. <span dir="ltr">${esc(email)}</span> ייכנס במקום אחת מהן, ומי שנכנס עם הכתובת הזאת כבר לא יוכל להיכנס איתה.</p>
-      <div class="pick-grid" style="grid-template-columns:1fr">${['email', 'email2'].map((f, i) => `<label class="pick"><input type="radio" name="field" value="${f}" ${i ? 'checked' : ''}><span dir="ltr">${esc(p[f])}</span></label>`).join('')}</div>
+      <p class="small">ל${esc(p.name)} כבר יש ארבע כתובות. <span dir="ltr">${esc(email)}</span> ייכנס במקום אחת מהן, ומי שנכנס עם הכתובת הזאת כבר לא יוכל להיכנס איתה.</p>
+      <div class="pick-grid" style="grid-template-columns:1fr">${EMAIL_FIELDS.map((f, i) => `<label class="pick"><input type="radio" name="field" value="${f}" ${i === 3 ? 'checked' : ''}><span dir="ltr">${esc(p[f])}</span></label>`).join('')}</div>
       <div class="actions"><button class="btn primary">להחליף</button>${cancelBtn}</div>`,
-    d2 => save(d2.field === 'email' ? 'email' : 'email2'));
+    d2 => save(EMAIL_FIELDS.includes(d2.field) ? d2.field : 'email4'));
   });
 }
 function pendingGrant() {
@@ -387,7 +388,7 @@ const familiesComing = n => n === 1 ? 'משפחה אחת מגיעה' : `${n} מ�
 function contactsLine(p) {
   const phones = [p.phone, p.phone2].filter(Boolean).map(ph =>
     `<span class="contact-item"><a href="tel:${esc(ph.replace(/[ -]/g, ''))}">☎ ${esc(ph)}</a><a class="wa" href="https://wa.me/${esc(waNumber(ph))}" target="_blank" rel="noopener">וואטסאפ</a></span>`);
-  const mails = [p.email, p.email2].filter(Boolean).map(m => `<span class="contact-item"><a href="mailto:${esc(m)}" dir="ltr">${esc(m)}</a></span>`);
+  const mails = emailsOfPerson(p).map(m => `<span class="contact-item"><a href="mailto:${esc(m)}" dir="ltr">${esc(m)}</a></span>`);
   return phones.length || mails.length ? `<div class="contacts">${[...phones, ...mails].join('')}</div>` : '';
 }
 
@@ -626,7 +627,7 @@ function gearView() {
       <li class="row gear-row ${g.done ? 'done' : ''}">
         <input type="checkbox" class="check" data-act="toggleGear" data-id="${g.id}" ${g.done ? 'checked' : ''} aria-label="ארוז">
         <div class="grow"><button class="title" data-act="editGear" data-id="${g.id}">${esc(g.name)}</button></div>
-        <button class="who-chip ${g.who ? '' : 'unset'}" data-act="pickGear" data-id="${g.id}" aria-label="מי מביא">${g.who ? esc([g.who, ...(g.more || [])].map(personName).join(' + ')) : 'מי מביא?'}</button>
+        <button class="who-chip ${g.who ? '' : 'unset'}" data-act="pickGear" data-id="${g.id}" aria-label="מי מביא">${g.who ? esc([g.who, ...(g.more || [])].map(personName).join(' + ')) : '+ מי מביא?'}</button>
         <button class="nope" data-act="skipGear" data-id="${g.id}" aria-label="הפעם לא צריך"><span class="nope-says">הפעם<br>לא צריך</span><span class="nope-face">${face}</span></button>
       </li>`).join('')}</ul>` : '<div class="empty">הפעם לא צריך כלום</div>'}
     ${skipped.length ? `<div class="skipped">
@@ -718,7 +719,7 @@ function peopleView() {
       <div class="person ${p.coming === 'no' ? 'not-coming' : ''}">
         <div class="person-head">
           <button class="title" data-act="editPerson" data-id="${p.id}">${esc(shownName(p))}</button>
-          ${[p.phone, p.phone2, p.email, p.email2].some(Boolean) ? '' : `<button class="pill" data-act="editPerson" data-id="${p.id}">+ פרטי קשר</button>`}
+          ${[p.phone, p.phone2, ...emailsOfPerson(p)].some(Boolean) ? '' : `<button class="pill" data-act="editPerson" data-id="${p.id}">+ פרטי קשר</button>`}
           <button class="x" data-act="removePerson" data-id="${p.id}" aria-label="מחיקה">×</button>
         </div>
         ${contactsLine(p)}
@@ -801,17 +802,22 @@ function suggestDialog(k) {
   });
 }
 
-// Who brings a piece of gear: any number of families, or "not needed this time".
+// Who brings a piece of gear: tap families on or off (any number), or say nobody brings it,
+// or that it isn't needed this time.
 function gearPicker(g) {
   const chosen = new Set([g.who, ...(g.more || [])].filter(Boolean));
   const fams = state.people.filter(p => p.coming !== 'no' || chosen.has(p.id));
+  const initial = n => esc([...n.trim()][0] || '?');
   openDialog(`<h3>${esc(g.name)}</h3>
-    <p class="small muted">מי מביא? אפשר לסמן כמה משפחות.</p>
-    <div class="pick-grid">${fams.map(p => `<label class="pick"><input type="checkbox" name="p_${p.id}" ${chosen.has(p.id) ? 'checked' : ''}><span>${esc(shownName(p))}</span></label>`).join('')}</div>
-    <div class="actions"><button class="btn primary">שמירה</button><button class="btn" value="skip" formnovalidate>הפעם לא צריך</button>${cancelBtn}</div>`,
+    <p class="small muted">מי מביא? לוחצים על משפחה אחת או יותר.</p>
+    <div class="tiles">${fams.map(p => `<label class="tile"><input type="checkbox" name="p_${p.id}" ${chosen.has(p.id) ? 'checked' : ''}>
+      <span class="ava">${initial(shownName(p))}</span><span class="tname">${esc(shownName(p))}</span><span class="tick">✓</span></label>`).join('')}</div>
+    <div class="actions"><button class="btn primary">שמירה</button>
+      <button class="btn" value="nobody" formnovalidate>אף אחד לא מביא</button>
+      <button class="btn" value="skip" formnovalidate>הפעם לא צריך</button></div>`,
   (d, action) => {
     if (action === 'skip') return send({ type: 'updateGear', id: g.id, fields: { skipped: true } });
-    const ids = fams.filter(p => d['p_' + p.id]).map(p => p.id);
+    const ids = action === 'nobody' ? [] : fams.filter(p => d['p_' + p.id]).map(p => p.id);
     send({ type: 'updateGear', id: g.id, fields: { who: ids[0] ?? null, more: ids.slice(1) } });
   });
 }
@@ -935,7 +941,7 @@ function menuDialog() {
 // emails the invitations when it's saved), a plain email to everyone, or a WhatsApp message.
 function inviteDialog() {
   const e = state.event;
-  const emails = [...new Set(state.people.flatMap(p => [p.email, p.email2]).filter(Boolean))];
+  const emails = [...new Set(state.people.flatMap(emailsOfPerson))];
   const site = location.origin + (TEST ? '/?test=1' : '/');
   const when = e.date ? eventWhen(e).replace(/ · .*$/, '') : '';
   const text = [e.title, when && `מתי: ${when}`, e.place && `איפה: ${e.place}`, e.checkin, e.link].filter(Boolean)
@@ -947,7 +953,7 @@ function inviteDialog() {
     location: e.place || '', details: text, add: emails.join(','),
   }) : '';
   const mail = `mailto:?bcc=${emails.map(encodeURIComponent).join(',')}&subject=${encodeURIComponent('זימון: ' + e.title)}&body=${encodeURIComponent(text)}`;
-  const missing = state.people.filter(p => !p.email && !p.email2).map(p => p.name);
+  const missing = state.people.filter(p => !emailsOfPerson(p).length).map(p => p.name);
   openDialog(`<h3>זימון לכולם</h3>
     <p class="small muted" style="margin-top:0">${emails.length} כתובות מייל מ-${state.people.length} משפחות${missing.length ? ` · בלי מייל: ${esc(missing.join(', '))}` : ''}</p>
     <div class="menu-list">
@@ -1158,8 +1164,10 @@ $('view').addEventListener('click', e => {
         <label>טלפון נוסף</label><input type="tel" name="phone2" value="${esc(p.phone2)}" maxlength="20" placeholder="050-0000000" inputmode="tel" pattern="\\+?[0-9 \\-]{7,20}">
         <label>אימייל</label><input type="email" name="email" value="${esc(p.email)}" maxlength="120" dir="ltr">
         <label>אימייל נוסף</label><input type="email" name="email2" value="${esc(p.email2)}" maxlength="120" dir="ltr">
+        <label>עוד אימייל</label><input type="email" name="email3" value="${esc(p.email3 || '')}" maxlength="120" dir="ltr">
+        <label>ועוד אימייל</label><input type="email" name="email4" value="${esc(p.email4 || '')}" maxlength="120" dir="ltr">
         <div class="actions"><button class="btn primary">שמירה</button>${cancelBtn}</div>`,
-      d => send({ type: 'updatePerson', id, fields: { name: d.name.trim(), phone: d.phone.trim(), phone2: d.phone2.trim(), email: d.email.trim(), email2: d.email2.trim() } }));
+      d => send({ type: 'updatePerson', id, fields: { name: d.name.trim(), phone: d.phone.trim(), phone2: d.phone2.trim(), email: d.email.trim(), email2: d.email2.trim(), email3: d.email3.trim(), email4: d.email4.trim() } }));
     case 'step': {
       const field = el.dataset.field;
       const fields = { [field]: p[field] + Number(el.dataset.d) };
