@@ -186,6 +186,10 @@ function morning(then = () => {}) {
 // After an update, someone coming back sees once what changed. Newest first; add an entry
 // with today's date at the top whenever something visible goes live.
 const WHATS_NEW = [
+  { id: '2026-12-17', items: [
+    'בחלוקת התפקידים יש "לרשימה ←" שמוביל ישר לרשימת הקניות של אותו תפקיד',
+    'רשימה שסומנה "הפעם לא צריך" יורדת מהלשוניות (אפשר להחזיר אותה מהתפקידים)',
+  ] },
   { id: '2026-12-16b', items: [
     'חלוקת תפקידים: לוחצים ובוחרים משפחה, ואפשר לסמן "הפעם לא צריך" (למשל כשאין ארוחת ערב ראשונה)',
   ] },
@@ -555,8 +559,8 @@ function homeView() {
   ${step(3, !rolesOpen, 'מחלקים תפקידים',
     `<div class="roles">${LISTS.map((k, i) => `
       <label class="role"><span><i>${i + 1}</i>${esc(LIST_LABELS[k])}</span>
-        ${buyerButton(k, 'role-pick')}</label>`).join('')}</div>`)}
-  ${step(4, !gearOpen, 'ציוד שחוזר כל פעם',
+        ${buyerButton(k, 'role-pick')}${state.buyers[k] === NOT_NEEDED ? '' : `<button type="button" class="to-list" data-act="openList" data-list="${k}" aria-label="לרשימה של ${esc(LIST_LABELS[k])}">לרשימה ←</button>`}</label>`).join('')}</div>`)}
+  ${step(4, !gearOpen, 'ציוד כללי שכולם מביאים',
     `<p>${gearOpen ? `ל-<b>${gearOpen}</b> פריטים מתוך ${state.gear.length} אין עדיין מי שמביא` : 'לכל פריט יש מי שמביא'}</p>`,
     `<button class="btn sm" data-act="goTab" data-tab="gear">חלוקת ציוד</button>`)}
   ${step(5, sum && !openPay && sum === all, 'כמה זה עולה ומתחשבנים',
@@ -567,6 +571,9 @@ function homeView() {
 }
 
 function shopView() {
+  // Lists marked "not needed this time" drop out of the tabs (they come back from the roles).
+  const active = LISTS.filter(l => state.buyers[l] !== NOT_NEEDED);
+  if (!active.includes(shopList) && active.length) shopList = active[0];
   const k = shopList;
   const items = state.lists[k];
   const buyer = state.buyers[k];
@@ -600,10 +607,11 @@ function shopView() {
   </section>` : '';
   return `
   ${noPeopleHint()}
-  <nav class="cats">${LISTS.map(l => {
+  <nav class="cats">${active.map(l => {
     const left = state.lists[l].filter(i => !i.done).length;
     return `<button data-act="shopList" data-list="${l}" class="${l === k ? 'on' : ''}">${esc(LIST_LABELS[l])}<i>${left}</i></button>`;
   }).join('')}</nav>
+  ${active.length < LISTS.length ? `<p class="small muted skipped-lists">הפעם לא צריך: ${LISTS.filter(l => !active.includes(l)).map(l => `<button class="linkish" data-act="pickBuyer" data-list="${l}">${esc(LIST_LABELS[l])}</button>`).join(', ')}</p>` : ''}
   ${state.people.length ? `<p class="key">מפתח כמויות: <b>${a}</b> מבוגרים${c ? ` · <b>${c}</b> ילדים` : ''}${v ? ` · <b>${v}</b> צמחונים` : ''}</p>` : ''}
   ${keyBox}
   <section class="nametag">
@@ -660,7 +668,7 @@ function gearView() {
   return `
   ${noPeopleHint()}
   <section class="card">
-    <h2>ציוד שחוזר כל פעם <small>${missing ? `ל-${missing} פריטים אין עדיין מי שמביא` : 'לכל פריט יש מי שמביא'}</small></h2>
+    <h2>ציוד כללי שכולם מביאים <small>${missing ? `ל-${missing} פריטים אין עדיין מי שמביא` : 'לכל פריט יש מי שמביא'}</small></h2>
     ${needed.length ? `<ul class="rows">${needed.map(g => `
       <li class="row gear-row ${g.done ? 'done' : ''}">
         <input type="checkbox" class="check" data-act="toggleGear" data-id="${g.id}" ${g.done ? 'checked' : ''} aria-label="ארוז">
@@ -1199,6 +1207,10 @@ $('view').addEventListener('click', e => {
     }
     case 'removeGear': return send({ type: 'removeGear', id });
     case 'pickBuyer': return buyerPicker(list);
+    case 'openList':
+      shopList = list;
+      local.set(SHOP_KEY, list);
+      return goTab('shop');
     case 'pickGear': return gearPicker(state.gear.find(x => x.id === id));
     case 'skipGear': return send({ type: 'updateGear', id, fields: { skipped: true } });
     case 'unskipGear': return send({ type: 'updateGear', id, fields: { skipped: false } });
