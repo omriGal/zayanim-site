@@ -490,6 +490,13 @@ function render() {
 
   for (const [id, value] of kept) { const el = $(id); if (el) el.value = value; }
   if (focused && $(focused) && $('view').contains($(focused))) $(focused).focus();
+  // On a narrow phone the list tabs scroll sideways: keep the open one in sight.
+  // Only the strip scrolls sideways, never the page.
+  const cats = $('view').querySelector('nav.cats'), on = cats?.querySelector('.on');
+  if (on) {
+    const c = cats.getBoundingClientRect(), o = on.getBoundingClientRect();
+    if (o.left < c.left || o.right > c.right) cats.scrollLeft += (o.left + o.width / 2) - (c.left + c.width / 2);
+  }
   updateSync();
 }
 

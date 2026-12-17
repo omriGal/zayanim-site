@@ -280,14 +280,19 @@ a.btn.fire { color: var(--sheet); }
 .step-body .tips { margin: 4px 0 10px; font-size: 14px; }
 .step-body .tips summary { font-weight: 700; color: var(--moss); }
 .roles { display: grid; gap: 8px; }
-.role { display: flex; align-items: center; gap: 10px; font-weight: 700; }
-.role span { flex: none; width: 118px; display: flex; gap: 8px; align-items: center; }
+.roles { gap: 14px !important; }
+.role { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label link" "pick pick"; align-items: center; gap: 4px 8px; font-weight: 700; min-width: 0; }
+.role > span { grid-area: label; }
+.role .role-pick { grid-area: pick; }
+.role .to-list { grid-area: link; }
+.role span { display: flex; gap: 8px; align-items: center; min-width: 0; line-height: 1.15; }
 .role i { font-style: normal; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--sheet); font-size: 12px; display: grid; place-content: center; }
 .role select { flex: 1; min-width: 0; min-height: 42px; font-size: 15px; }
-.to-list { flex: none; border: 0; background: none; color: var(--moss); font-weight: 700; font-size: 13px; padding: 6px 2px; white-space: nowrap; }
+.to-list { border: 0; background: none; color: var(--moss); font-weight: 700; font-size: 13px; padding: 6px 0; white-space: nowrap; }
+
 .skipped-lists { margin: -4px 4px 10px; }
 .linkish { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; font: inherit; }
-.role-pick { flex: 1; min-width: 0; min-height: 42px; font-size: 15px; font-weight: 500; text-align: start; padding: 8px 14px; border: 1.5px solid var(--fire); border-radius: 999px; background: #ff5f1f14; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.role-pick { width: 100%; min-width: 0; min-height: 42px; font-size: 15px; font-weight: 500; text-align: start; padding: 8px 14px; border: 1.5px solid var(--fire); border-radius: 999px; background: #ff5f1f14; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .role-pick.unset { background: none; color: var(--fire); border-style: dashed; }
 .role-pick.skip { background: none; border-color: #1b1a1740; color: var(--muted); text-decoration: line-through; }
 .nametag-name { display: block; width: 100%; border: 0; border-bottom: 2px dashed #1b1a1755; background: transparent; font-family: var(--hand); font-size: 38px; text-align: center; padding: 2px 8px; min-height: 58px; color: var(--ink); }
