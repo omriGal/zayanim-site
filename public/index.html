@@ -76,7 +76,7 @@ button { cursor: pointer; }
 main { padding: 18px 16px calc(100px + var(--badge) + env(safe-area-inset-bottom)); }
 /* Netlify's free plan pins a "Powered by Netlify" badge to the bottom corner, over everything.
    Keep it visible, but give it its own strip under the tabs so it never covers them. */
-body:has(#nl-badge-frame) { --badge: 54px; }
+body:has(#nl-badge-frame) { --badge: 66px; } /* the badge frame is 64px tall */
 
 /* ---------- paper cards ---------- */
 .card { background: var(--sheet); border: 2px solid var(--ink); border-radius: 4px; box-shadow: var(--hard); padding: 16px; margin-bottom: 20px; }
